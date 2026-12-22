@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<script src="/static/theme.js"></script>
+<title>Sign in - Markora</title>
+<style>
+:root{--bg:#070a12;--tx:#e8ecf3;--mu:#8b95a7;--g:#22c55e;--r:#ef4444;--ac:#38bdf8;--ac2:#818cf8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.35;animation:float 14s ease-in-out infinite}
+.bg i:nth-child(1){width:420px;height:420px;background:var(--ac);top:-120px;left:-100px}
+.bg i:nth-child(2){width:380px;height:380px;background:var(--ac2);bottom:-120px;right:-80px;animation-delay:-5s}
+.bg i:nth-child(3){width:260px;height:260px;background:var(--g);bottom:20%;left:55%;opacity:.18;animation-delay:-9s}
+@keyframes float{50%{transform:translate(40px,-30px) scale(1.12)}}
+.grid{position:fixed;inset:0;z-index:0;background-image:linear-gradient(var(--o1) 1px,transparent 1px),linear-gradient(90deg,var(--o1) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at center,#000 20%,transparent 75%)}
+.card{position:relative;z-index:1;width:min(420px,92vw);padding:34px 30px;border-radius:20px;background:var(--card);backdrop-filter:blur(18px);border:1px solid var(--o3);box-shadow:0 20px 60px var(--shadow);animation:rise .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}}
+.logo{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.logo svg{width:42px;height:42px}
+.logo b{font-size:1.35rem;letter-spacing:.3px}
+.sub{color:var(--mu);font-size:.9rem;margin:0 0 22px}
+.ticker{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:12px;background:var(--o1);margin-bottom:20px;font-size:.9rem}
+.ticker b{font-size:1.1rem}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--g);display:inline-block;margin-right:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35;transform:scale(1.5)}}
+label{display:block;font-size:.78rem;color:var(--mu);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.8px}
+.field{position:relative}
+input{width:100%;padding:13px 44px 13px 14px;border-radius:12px;border:1px solid var(--o4);background:var(--inp);color:var(--tx);font-size:1rem;outline:none;transition:.2s}
+input:focus{border-color:var(--ac);box-shadow:0 0 0 3px #38bdf833}
+.eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mu);cursor:pointer;padding:6px;font-size:.8rem}
+button.go{width:100%;margin-top:22px;padding:14px;border:0;border-radius:12px;font-size:1rem;font-weight:700;color:var(--onac);background:linear-gradient(90deg,var(--ac),var(--ac2));cursor:pointer;transition:.2s;position:relative;overflow:hidden}
+button.go:hover{transform:translateY(-1px);box-shadow:0 8px 24px #38bdf855}
+button.go:disabled{opacity:.7;cursor:wait;transform:none}
+.err{color:var(--r);background:#ef444426;border-radius:10px;padding:10px 12px;margin-top:14px;font-size:.88rem;display:none}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.steps{display:none;margin-top:22px}
+.steps div{display:flex;align-items:center;gap:10px;padding:7px 0;color:var(--mu);font-size:.92rem}
+.steps div.run{color:var(--tx)}.steps div.ok{color:var(--g)}.steps div.bad{color:var(--r)}
+.ic{width:18px;height:18px;flex:none;display:grid;place-items:center}
+.spin{width:14px;height:14px;border:2px solid var(--o4);border-top-color:var(--ac);border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:4px;border-radius:4px;background:var(--o3);margin-top:14px;overflow:hidden}
+.bar>div{height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--g));transition:width .4s}
+.note{margin-top:20px;font-size:.75rem;color:var(--mu);text-align:center;line-height:1.5}
+</style>
+<link rel="stylesheet" href="/static/pro.css"></head><body>
+<div class="bg"><i></i><i></i><i></i></div><div class="grid"></div>
+<div id="themeSwitch" style="position:fixed;top:14px;right:14px;z-index:5"></div>
+<form class="card" id="card" autocomplete="on">
+ <div class="logo">
+  <svg viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#0b1020"/><path d="M8 33l9-10 7 6 9-13 7 8" stroke="url(#g)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="g" x1="8" y1="33" x2="40" y2="12"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs></svg>
+  <b>Markora</b>
+ </div>
+ <p class="sub">Signals and paper trading for global markets</p>
+ <div class="ticker"><span><span class="dot"></span>Binance Futures</span><b id="tk">--</b></div>
+ <div id="fields">
+  <label for="u">Username</label>
+  <div class="field"><input id="u" name="username" autocomplete="username" autofocus required></div>
+  <label for="p">Password</label>
+  <div class="field"><input id="p" name="password" type="password" autocomplete="current-password" required>
+   <button type="button" class="eye" id="eye">show</button></div>
+ </div>
+ <div class="err" id="err"></div>
+ <button class="go" id="go" type="submit">Sign in</button>
+ <div class="steps" id="steps">
+  <div id="s1"><span class="ic"></span>Verifying credentials</div>
+  <div id="s2"><span class="ic"></span>Opening a secure session</div>
+  <div id="s3"><span class="ic"></span>Connecting to Binance market data</div>
+  <div id="s4"><span class="ic"></span>Loading indicators and your paper trades</div>
+  <div class="bar"><div id="bar"></div></div>
+ </div>
+ <div class="note">Paper trading only. No real orders are ever placed.<br>Signals are probabilities, not predictions.</div>
+</form>
+<script>
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const CHECK='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+function mark(id,st){const el=$(id);el.className=st;el.firstElementChild.innerHTML=st==='run'?'<span class="spin"></span>':st==='ok'?CHECK:st==='bad'?CROSS:''}
+$('eye').onclick=()=>{const p=$('p');p.type=p.type==='password'?'text':'password';$('eye').textContent=p.type==='password'?'show':'hide'};
+// pre-fill the default local login (server only sends it while the password is still the default)
+fetch('/api/login-hint').then(r=>r.json()).then(h=>{if(h.username){$('u').value=h.username;$('p').value=h.password}}).catch(()=>{});
+// live price teaser from Binance (public)
+(async()=>{try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDC');const j=await r.json();$('tk').textContent='ETHUSDC '+Number(j.price).toFixed(2)}catch(e){$('tk').textContent='ETHUSDC'}})();
+function fail(msg){const e=$('err');e.textContent=msg;e.style.display='block';const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}
+$('card').onsubmit=async ev=>{
+ ev.preventDefault();$('err').style.display='none';
+ const go=$('go');go.disabled=true;go.textContent='Signing in...';
+ $('steps').style.display='block';['s1','s2','s3','s4'].forEach(i=>mark(i,''));$('bar').style.width='0';
+ mark('s1','run');
+ let res;
+ try{res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value})})}
+ catch(e){mark('s1','bad');fail('Cannot reach the server.');go.disabled=false;go.textContent='Sign in';return}
+ if(!res.ok){mark('s1','bad');const j=await res.json().catch(()=>({}));fail(j.detail||'Sign in failed');go.disabled=false;go.textContent='Sign in';return}
+ mark('s1','ok');$('bar').style.width='25%';await sleep(250);
+ mark('s2','run');await sleep(450);mark('s2','ok');$('bar').style.width='50%';
+ mark('s3','run');
+ let st=null;for(let i=0;i<10&&!(st&&st.price);i++){try{st=await (await fetch('/api/state')).json()}catch(e){}if(!(st&&st.price))await sleep(500)}
+ if(st&&st.price){mark('s3','ok')}else{mark('s3','bad')}
+ $('bar').style.width='80%';mark('s4','run');await fetch('/api/trade').catch(()=>{});await sleep(350);mark('s4','ok');
+ $('bar').style.width='100%';go.textContent='Welcome';await sleep(450);location.href='/';
+};
+</script></body></html>

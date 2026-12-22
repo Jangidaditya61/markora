@@ -1,0 +1,9 @@
+config.json
+signals_log.csv
+__pycache__/
+.pytest_cache/
+data/
+trades_log.csv
+.claude/
+.playwright-mcp/
+my_trades_log.csv

@@ -1,0 +1,127 @@
+/* Professional UI layer: loaded after each page's own styles. Flat surfaces, tight type scale,
+   one primary action colour, consistent 8px radius. All colours come from the theme variables. */
+:root{--rad:8px;--rad-lg:12px;--font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font:14px/1.45 var(--font)!important;letter-spacing:-.005em;background:var(--bg)!important}
+button,input,select{font-family:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+::selection{background:var(--ac);color:var(--onac)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--o4);border-radius:8px;border:2px solid var(--bg)}
+
+/* ---------- top bar ---------- */
+.top{gap:18px!important;padding:0 24px!important;min-height:60px;background:var(--p1)!important;backdrop-filter:none!important;border-bottom:1px solid var(--bd)!important}
+.brand{font-weight:700!important;font-size:15px;letter-spacing:-.01em;gap:10px!important}
+.brand svg{width:28px!important;height:28px!important}
+.nav{display:flex!important;gap:2px!important;align-self:stretch;margin-left:6px}
+.nav a{display:flex!important;align-items:center;padding:0 14px!important;border-radius:0!important;color:var(--mu)!important;font-weight:500!important;font-size:13.5px;text-decoration:none;
+  background:none!important;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+.nav a:hover{color:var(--tx)!important;background:none!important}
+.nav a.on{color:var(--tx)!important;border-bottom-color:var(--ac);background:none!important;font-weight:600!important}
+.pair{font-size:11px!important;text-transform:uppercase;letter-spacing:.08em;color:var(--mu)!important;font-weight:500}
+.price{font:600 22px/1.1 var(--mono)!important;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px!important;border-radius:6px!important;background:var(--o1)!important;border:1px solid var(--bd)!important;
+  font-size:12px!important;font-weight:500;color:var(--mu)!important}
+.chip.live{color:var(--g)!important}.chip.live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 22%,transparent)}
+.chip.warn{color:var(--y)!important}.chip.bad{color:var(--r)!important}
+#user{font-weight:600;color:var(--tx)!important}
+#themeSwitch{display:inline-block}
+
+/* ---------- buttons ---------- */
+.btn,button.go,#f-go{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px!important;border:1px solid transparent!important;border-radius:var(--rad)!important;
+  font-size:13.5px!important;font-weight:600!important;letter-spacing:0;color:var(--onac)!important;background:var(--ac)!important;box-shadow:none!important;transform:none!important;
+  transition:filter .15s,background .15s,border-color .15s}
+.btn:hover,button.go:hover{filter:brightness(1.08);box-shadow:none!important;transform:none!important}
+.btn:active,button.go:active{filter:brightness(.94)}
+.btn:disabled,button.go:disabled{opacity:.55;cursor:not-allowed!important;filter:none}
+.btn.sm{min-height:30px;padding:0 12px!important;font-size:12.5px!important}
+.btn.plain,.ghost{background:transparent!important;color:var(--tx)!important;border:1px solid var(--o4)!important;border-radius:var(--rad)!important;font-weight:500!important}
+.btn.plain:hover,.ghost:hover{background:var(--o2)!important;filter:none}
+.ghost{display:inline-flex;align-items:center;min-height:32px;padding:0 12px!important;font-size:13px!important}
+.btn.red{background:var(--r)!important;color:#fff!important}
+.tsw-btn{min-height:32px;border-radius:var(--rad)!important;font-size:13px!important;font-weight:500!important}
+
+/* ---------- surfaces ---------- */
+.layout{gap:16px!important;padding:20px 24px!important;max-width:1600px!important}
+.col{gap:16px!important}
+.card{background:var(--p1)!important;border:1px solid var(--bd)!important;border-radius:var(--rad-lg)!important;padding:18px 20px!important;animation:none!important;box-shadow:none!important}
+.h{margin-bottom:14px!important;font-size:11.5px!important;font-weight:600!important;text-transform:uppercase;letter-spacing:.08em;color:var(--mu)}
+.h small{text-transform:none;letter-spacing:0;font-weight:400;font-size:12px}
+.h>span:first-child{color:var(--tx)}
+.tile{background:var(--p1)!important;border-radius:var(--rad-lg)!important;padding:12px 14px!important}
+.tile .k{font-size:11px!important;letter-spacing:.08em!important;font-weight:500}
+.tile .v{font:600 18px var(--mono)!important;margin-top:4px!important;letter-spacing:-.02em}
+.tiles{gap:12px!important}
+.banner{margin:12px 24px 0!important;border-radius:var(--rad)!important;font-size:13px!important;border:1px solid var(--bd);padding:9px 14px!important}
+.row{padding:8px 0!important;border-bottom:1px solid var(--bd)!important;font-size:13.5px}
+.row span{font-weight:400}.row b{font-weight:600;font-variant-numeric:tabular-nums}
+.hl{font-size:12.5px!important}
+.placeholder{padding:28px 8px!important}
+
+/* ---------- signal ---------- */
+.signal{font-size:30px!important;font-weight:700!important;letter-spacing:.02em!important}
+.signal.LEAN{font-size:24px!important}
+.ring b{font:600 22px var(--mono)!important}
+.ring span{font-size:10px!important;letter-spacing:.1em!important}
+.vote{border-radius:6px!important;font-size:12px!important;font-weight:500}
+.vote.up{background:color-mix(in srgb,var(--g) 10%,transparent)}.vote.dn{background:color-mix(in srgb,var(--r) 10%,transparent)}
+.meter,.gauge,.track{height:4px!important}.meter i,.gauge i,.track i{height:12px!important;top:-4px!important;box-shadow:none!important}
+.track{margin:16px 0 30px!important}
+.track em{top:14px!important;font-style:normal;font-size:10.5px!important;letter-spacing:.06em;text-transform:uppercase}
+label.hl{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:400!important;color:var(--mu)}
+
+/* ---------- plan ladder / trade box ---------- */
+.ladder{border-radius:var(--rad)!important;margin:12px 0!important}
+.ladder div{padding:10px 14px!important;font-family:var(--mono);font-size:13px;font-weight:500}
+.ladder div span{font-family:var(--font)}
+.ladder .tp{background:color-mix(in srgb,var(--g) 9%,transparent)!important;box-shadow:inset 3px 0 0 var(--g)}
+.ladder .sl{background:color-mix(in srgb,var(--r) 9%,transparent)!important;box-shadow:inset 3px 0 0 var(--r)}
+.ladder .en{box-shadow:inset 3px 0 0 var(--ac)}
+.tradebox{border:1px solid var(--bd)!important;background:var(--o1)!important;border-radius:var(--rad)!important;box-shadow:inset 3px 0 0 var(--ac)}
+.pnl{font:600 24px var(--mono)!important;letter-spacing:-.02em}
+.verdict{border-radius:var(--rad)!important}.verdict b.v{font-size:20px!important;letter-spacing:.02em!important}
+
+/* ---------- tabs & tables ---------- */
+.tabs{gap:20px!important;border-bottom:1px solid var(--bd);margin:-4px 0 12px!important}
+.tab{padding:8px 0!important;border-radius:0!important;background:none!important;font-size:13px;font-weight:500!important;border-bottom:2px solid transparent!important;margin-bottom:-1px;color:var(--mu)!important}
+.tab.on{color:var(--tx)!important;border-bottom-color:var(--ac)!important}
+table{font-size:13px!important}
+th{font-size:11px!important;font-weight:600!important;text-transform:uppercase;letter-spacing:.07em;padding:8px 8px!important;border-bottom:1px solid var(--bd)!important}
+td{padding:9px 8px!important;border-bottom:1px solid var(--bd)!important;font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:var(--o1)}
+tr:last-child td{border-bottom:0!important}
+
+/* ---------- forms ---------- */
+.mt label,label{font-size:11px!important;font-weight:600!important;letter-spacing:.08em!important}
+.mt input,.mt select,input:not([type=checkbox]),select{border-radius:var(--rad)!important;border:1px solid var(--o4)!important;background:var(--inp)!important;font-size:14px!important;transition:border-color .15s,box-shadow .15s}
+.mt input,.mt select{min-height:38px;padding:0 12px!important}
+input:focus,select:focus{border-color:var(--ac)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 25%,transparent)!important;outline:none}
+input[type=checkbox]{accent-color:var(--ac);width:15px;height:15px;vertical-align:-3px;margin-right:6px}
+
+/* ---------- modal / toasts ---------- */
+.ov{background:var(--scrim)!important;backdrop-filter:blur(3px)!important}
+.modal{border-radius:var(--rad-lg)!important;background:var(--p1)!important;padding:24px!important;animation:none!important;box-shadow:0 24px 64px var(--shadow)!important}
+.modal h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.pbar,.bar{height:3px!important}.pbar>div,.bar>div{background:var(--ac)!important}
+.stp .ic{width:20px!important;height:20px!important}
+.result{border-radius:var(--rad)!important}
+.toast{border-radius:var(--rad)!important;background:var(--p1)!important;font-size:13px}
+.foot{font-size:12px!important;padding:8px 24px 28px!important}
+
+/* ---------- login ---------- */
+.bg,.grid{display:none!important}
+body:has(#card){background:var(--bg)!important;overflow:auto!important}
+#card.card{width:min(400px,92vw)!important;padding:36px 32px!important;border-radius:var(--rad-lg)!important;background:var(--p1)!important;backdrop-filter:none!important;
+  box-shadow:0 1px 2px var(--shadow),0 24px 48px -24px var(--shadow)!important;border:1px solid var(--bd)!important}
+.logo b{font-size:18px!important;font-weight:700;letter-spacing:-.01em!important}
+.sub{font-size:13.5px!important;margin-bottom:22px!important}
+.ticker{border:1px solid var(--bd);border-radius:var(--rad)!important;font-size:13px!important}
+.ticker b{font:600 14px var(--mono)!important}
+button.go{width:100%;min-height:44px;margin-top:24px!important;font-size:14.5px!important}
+.err{border-radius:var(--rad)!important;border:1px solid color-mix(in srgb,var(--r) 35%,transparent)}
+.eye{font-size:12px!important;font-weight:600}
+
+@media(max-width:760px){
+  .top{padding:10px 14px!important;gap:10px!important}.layout{padding:12px!important}.banner{margin:10px 12px 0!important}.price{font-size:19px!important}
+  .card{padding:14px!important}
+}

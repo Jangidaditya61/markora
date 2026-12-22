@@ -1,0 +1,174 @@
+"""One background loop; each source is called at its own pace."""
+import asyncio
+import requests
+import csv
+import time
+from datetime import datetime, timezone
+
+from .config import ROOT, load_config
+from .indicators import candle_series, compute_indicators
+from .signal_logic import gated_signal, news_label
+from .paper import PaperTrader
+from .plan import build_plan
+from . import sources
+
+LOG_FIELDS = ["time", "price", "ema7", "ema25", "macd_hist", "rsi", "atr", "volume",
+              "volume_avg10", "news_score", "news_label", "score", "signal",
+              "stop_loss", "take_profit", "reason"]
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Engine:
+    def __init__(self):
+        self.cfg = load_config()
+        self.state = {
+            "symbol": self.cfg["symbol"], "price": None, "price_source": None,
+            "timestamp": None, "stale": True, "indicators": None, "indicators_paused": False,
+            "signal": None, "news": {"score": None, "label": "neutral", "headlines": [],
+                                     "error": None, "updated": None},
+            "fear_greed": None, "errors": [], "outlook": None, "plan": None, "paper": None, "my": None,
+        }
+        self.candles = []
+        self._last_price_ts = 0.0
+        self._last_logged = None
+        self._news_at = 0.0
+        self._fng_at = 0.0
+        self.paper = PaperTrader(ROOT, self.cfg["fee_pct"])
+        self.my = PaperTrader(ROOT, self.cfg["fee_pct"], "my_trades_log.csv", "my_trade.json")
+        self.log_path = ROOT / self.cfg["log_file"]
+
+    # ---- cycle pieces (blocking calls run in a thread) ----
+    def _price_cycle(self):
+        errors = []
+        try:
+            df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
+            ind = compute_indicators(df)
+            sig, out = gated_signal(ind, self.state["news"]["label"], self.cfg)
+            self.state.update(price=ind["price"], price_source="Binance Futures",
+                              indicators=ind, indicators_paused=False, signal=sig)
+            self.state["outlook"] = out
+            self.state["plan"] = build_plan(ind, sig, self.state["outlook"], self.cfg)
+            self.candles = candle_series(df)
+            self._last_price_ts = time.time()
+            self._log(ind, sig)
+        except Exception as e:  # FR / reliability: fall back to CoinGecko, price only
+            errors.append(f"Binance: {e}")
+            try:
+                price = sources.fetch_coingecko_price(self.cfg["coingecko_demo_key"])
+                self.state.update(price=price, price_source="CoinGecko",
+                                  indicators_paused=True, signal=None, outlook=None, plan=None)
+                self._last_price_ts = time.time()
+            except Exception as e2:
+                errors.append(f"CoinGecko: {e2}")
+        if self.state["price"] is not None and time.time() - self._last_price_ts < 30:
+            self.paper.update(self.state["price"], int(time.time() * 1000))
+            self.my.update(self.state["price"], int(time.time() * 1000))
+        self.state["paper"] = self.paper.snapshot()
+        self.state["my"] = self.my.snapshot()
+        self.state["errors"] = errors
+        self.state["timestamp"] = now_iso()
+        self.state["stale"] = (time.time() - self._last_price_ts) > self.cfg["stale_after_seconds"]
+
+    def _news_cycle(self):
+        n = self.state["news"]
+        try:
+            res = sources.fetch_cryptopanic_sentiment(self.cfg["cryptopanic_token"])
+            n.update(score=res["score"], headlines=res["headlines"], error=None,
+                     label=news_label(res["score"], self.cfg["news_bullish_above"],
+                                      self.cfg["news_bearish_below"]))
+        except Exception as e:
+            n.update(error=str(e), label="neutral", score=None)
+        n["updated"] = now_iso()
+
+    def _fng_cycle(self):
+        try:
+            self.state["fear_greed"] = sources.fetch_fear_greed()
+        except Exception as e:
+            self.state["fear_greed"] = {"value": None, "label": f"unavailable ({e})"}
+
+    def _log(self, ind, sig):
+        key = (sig["signal"], round(ind["price"], 2) if self.cfg["log_every_cycle"] else None)
+        if not self.cfg["log_every_cycle"] and (sig["signal"] == "WAIT" or key == self._last_logged):
+            return
+        self._last_logged = key
+        n = self.state["news"]
+        row = {"time": now_iso(), **{k: round(ind[k], 4) for k in
+               ("price", "ema7", "ema25", "macd_hist", "rsi", "atr", "volume", "volume_avg10")},
+               "news_score": n["score"], "news_label": n["label"], "score": sig["score"],
+               "signal": sig["signal"], "stop_loss": sig["stop_loss"],
+               "take_profit": sig["take_profit"], "reason": sig["reason"]}
+        new = not self.log_path.exists()
+        with self.log_path.open("a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=LOG_FIELDS)
+            if new:
+                w.writeheader()
+            w.writerow(row)
+
+    def predict_steps(self):
+        """Run a fresh analysis, yielding progress events (real work, step by step)."""
+        def step(id_, label):
+            return {"id": id_, "label": label, "status": "start"}
+        t0 = time.time()
+        try:
+            yield step("candles", "Fetching 15m candles from Binance")
+            t = time.time()
+            df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
+            yield {"id": "candles", "status": "done", "ms": round((time.time() - t) * 1000),
+                   "detail": f"{len(df)} candles, last close {df['close'].iloc[-1]:.2f}"}
+
+            yield step("indicators", "Computing EMA, MACD, RSI, ATR")
+            t = time.time()
+            ind = compute_indicators(df)
+            yield {"id": "indicators", "status": "done", "ms": round((time.time() - t) * 1000),
+                   "detail": f"EMA7 {ind['ema7']:.2f} | EMA25 {ind['ema25']:.2f} | RSI {ind['rsi']:.1f} | ATR {ind['atr']:.2f}"}
+
+            yield step("context", "Reading news sentiment and market mood")
+            news = self.state["news"]["label"]
+            fg = self.state.get("fear_greed") or {}
+            yield {"id": "context", "status": "done", "ms": 0,
+                   "detail": f"News {news} | Fear & Greed {fg.get('value', 'n/a')}"}
+
+            yield step("score", "Scoring trend votes, volume and confidence")
+            t = time.time()
+            sig, out = gated_signal(ind, news, self.cfg)
+            yield {"id": "score", "status": "done", "ms": round((time.time() - t) * 1000),
+                   "detail": f"Votes {sig['score']:+d}/4 | volume {'OK' if sig['volume_ok'] else 'low'} | confidence {out['strength']}%"}
+
+            yield step("plan", "Building the trade plan")
+            t = time.time()
+            plan = build_plan(ind, sig, out, self.cfg)
+            self.state.update(price=ind["price"], price_source="Binance Futures", indicators=ind,
+                              indicators_paused=False, signal=sig, outlook=out, plan=plan)
+            self.candles = candle_series(df)
+            self._last_price_ts = time.time()
+            detail = (f"{plan['action']} @ {plan['entry']:.2f}" if plan["action"] != "NO TRADE"
+                      else plan.get("note", "No trade"))
+            yield {"id": "plan", "status": "done", "ms": round((time.time() - t) * 1000), "detail": detail}
+            yield {"id": "result", "status": "done", "plan": plan, "signal": sig,
+                   "total_ms": round((time.time() - t0) * 1000)}
+        except (requests.Timeout, requests.ConnectionError):
+            yield {"id": "error", "status": "error",
+                   "detail": "Binance is not reachable right now (tried 3 times). Check your internet and try again."}
+        except Exception as e:
+            yield {"id": "error", "status": "error", "detail": str(e)}
+
+    def read_log(self, limit: int = 50) -> list[dict]:
+        if not self.log_path.exists():
+            return []
+        with self.log_path.open(encoding="utf-8") as f:
+            return list(csv.DictReader(f))[-limit:][::-1]
+
+    async def run(self):
+        while True:
+            t = time.time()
+            if t - self._fng_at > 86400:
+                self._fng_at = t
+                await asyncio.to_thread(self._fng_cycle)
+            if t - self._news_at > self.cfg["news_poll_seconds"]:
+                self._news_at = t
+                await asyncio.to_thread(self._news_cycle)
+            await asyncio.to_thread(self._price_cycle)
+            await asyncio.sleep(max(0.5, self.cfg["poll_seconds"] - (time.time() - t)))

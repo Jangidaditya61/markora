@@ -1,0 +1,22 @@
+# Render Blueprint: one free web service. Region is Frankfurt because Binance Futures blocks US IPs.
+services:
+  - type: web
+    name: markora
+    runtime: python
+    region: frankfurt
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SIGNALBOT_ENV
+        value: production
+      - key: BOT_AUTH_USER
+        value: trader
+      - key: BOT_AUTH_PASSWORD
+        sync: false        # you type this in the Render dashboard
+      - key: BOT_CRYPTOPANIC_TOKEN
+        sync: false
+      - key: BOT_COINGECKO_DEMO_KEY
+        sync: false
