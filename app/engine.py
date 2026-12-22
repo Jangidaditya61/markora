@@ -5,7 +5,7 @@ import csv
 import time
 from datetime import datetime, timezone
 
-from .config import ROOT, load_config
+from .config import DATA_DIR, load_config
 from .indicators import candle_series, compute_indicators
 from .signal_logic import gated_signal, news_label
 from .paper import PaperTrader
@@ -36,9 +36,9 @@ class Engine:
         self._last_logged = None
         self._news_at = 0.0
         self._fng_at = 0.0
-        self.paper = PaperTrader(ROOT, self.cfg["fee_pct"])
-        self.my = PaperTrader(ROOT, self.cfg["fee_pct"], "my_trades_log.csv", "my_trade.json")
-        self.log_path = ROOT / self.cfg["log_file"]
+        self.paper = PaperTrader(DATA_DIR, self.cfg["fee_pct"])
+        self.my = PaperTrader(DATA_DIR, self.cfg["fee_pct"], "my_trades_log.csv", "my_trade.json")
+        self.log_path = DATA_DIR / self.cfg["log_file"]
 
     # ---- cycle pieces (blocking calls run in a thread) ----
     def _price_cycle(self):

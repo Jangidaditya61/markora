@@ -26,7 +26,7 @@ class PaperTrader:
             self.trade = json.loads(self.state_file.read_text(encoding="utf-8")) or None
 
     def _save(self):
-        self.state_file.parent.mkdir(exist_ok=True)
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
         self.state_file.write_text(json.dumps(self.trade), encoding="utf-8")
 
     def _pnl(self, t, price):

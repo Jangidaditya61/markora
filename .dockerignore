@@ -1,0 +1,14 @@
+.git
+.claude
+.playwright-mcp
+data
+tests
+__pycache__
+*.csv
+*.png
+config.json
+backtest.py
+tune.py
+research.py
+scalp_check.py
+fast_check.py
