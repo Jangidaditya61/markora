@@ -118,7 +118,8 @@ body:has(#card){background:var(--bg)!important;overflow:auto!important}
 .ticker{border:1px solid var(--bd);border-radius:var(--rad)!important;font-size:13px!important}
 .ticker b{font:600 14px var(--mono)!important}
 button.go{width:100%;min-height:44px;margin-top:24px!important;font-size:14.5px!important}
-.err{border-radius:var(--rad)!important;border:1px solid color-mix(in srgb,var(--r) 35%,transparent)}
+.err{border-radius:var(--rad)!important;border:1px solid color-mix(in srgb,var(--r) 35%,transparent);padding:8px 12px}
+.err:empty{display:none!important}
 .eye{font-size:12px!important;font-weight:600}
 
 @media(max-width:760px){
