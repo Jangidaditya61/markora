@@ -16,7 +16,5 @@ services:
         value: trader
       - key: BOT_AUTH_PASSWORD
         sync: false        # you type this in the Render dashboard
-      - key: BOT_CRYPTOPANIC_TOKEN
-        sync: false
-      - key: BOT_COINGECKO_DEMO_KEY
-        sync: false
+      # Optional, add later in the Render dashboard if you want them:
+      #   BOT_CRYPTOPANIC_TOKEN (news sentiment), BOT_COINGECKO_DEMO_KEY (price backup)
