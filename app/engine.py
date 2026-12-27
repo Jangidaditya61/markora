@@ -24,6 +24,28 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def explain_error(e: Exception) -> str:
+    """A safe, specific reason for the screen: only an HTTP status or the error type, never the URL or its query
+    string (a news URL carries an API token)."""
+    if isinstance(e, (requests.Timeout, requests.ConnectionError)):
+        return "Binance is not reachable right now (tried 3 times). Check your internet and try again."
+    if isinstance(e, requests.HTTPError) and getattr(e, "response", None) is not None:
+        code = e.response.status_code
+        if code in (429, 418):
+            return f"Binance is rate-limiting this server (HTTP {code}). Wait a minute and try again."
+        if code in (403, 451):
+            return (f"Binance is blocking this server's location (HTTP {code}). "
+                    "Host the app in a region Binance allows, such as Frankfurt or Singapore.")
+        if code >= 500:
+            return f"Binance had a server error (HTTP {code}). Try again in a moment."
+        return f"Binance rejected the request (HTTP {code})."
+    if isinstance(e, ValueError):
+        return "Binance sent an answer the bot could not read. Try again."
+    if isinstance(e, requests.RequestException):
+        return f"Network problem talking to Binance ({type(e).__name__}). Try again."
+    return f"Analysis failed ({type(e).__name__}). Try again."
+
+
 class Engine:
     def __init__(self):
         self.cfg = load_config()
@@ -153,12 +175,10 @@ class Engine:
             yield {"id": "plan", "status": "done", "ms": round((time.time() - t) * 1000), "detail": detail}
             yield {"id": "result", "status": "done", "plan": plan, "signal": sig,
                    "total_ms": round((time.time() - t0) * 1000)}
-        except (requests.Timeout, requests.ConnectionError):
-            yield {"id": "error", "status": "error",
-                   "detail": "Binance is not reachable right now (tried 3 times). Check your internet and try again."}
         except Exception as e:
-            log.warning("analysis failed: %s", type(e).__name__)
-            yield {"id": "error", "status": "error", "detail": "Analysis failed. Please try again."}
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            log.warning("analysis failed: %s%s", type(e).__name__, f" (HTTP {code})" if code else "")
+            yield {"id": "error", "status": "error", "detail": explain_error(e)}
 
     def read_log(self, limit: int = 50) -> list[dict]:
         if not self.log_path.exists():
