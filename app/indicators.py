@@ -1,6 +1,8 @@
 """Technical indicators: EMA(7), EMA(25), MACD, RSI(6), ATR(14), volume average."""
 import pandas as pd
 
+from .levels import find_levels
+
 
 def ema(s: pd.Series, n: int) -> pd.Series:
     return s.ewm(span=n, adjust=False).mean()
@@ -30,20 +32,26 @@ def compute_indicators(df: pd.DataFrame) -> dict:
     macd_line = ema(close, 12) - ema(close, 26)
     hist = macd_line - ema(macd_line, 9)
     r = rsi(close, 6)
+    atr_v = float(atr(df, 14).iloc[-1])
+    px = float(close.iloc[-1])
+    levels = find_levels(df, atr_v, px)
     return {
-        "price": float(close.iloc[-1]),
+        "price": px,
         "ema7": float(ema(close, 7).iloc[-1]),
         "ema25": float(ema(close, 25).iloc[-1]),
         "macd_hist": float(hist.iloc[-1]),
         "rsi": float(r.iloc[-1]),
         "rsi_prev": float(r.iloc[-2]),
-        "atr": float(atr(df, 14).iloc[-1]),
+        "atr": atr_v,
         # Volume check uses the last CLOSED candle vs the 10 closed candles before it,
         # because the live candle's volume is only partial.
         "volume": float(df["volume"].iloc[-2]),
         "volume_avg10": float(df["volume"].iloc[-12:-2].mean()),
-        "support": float(df["low"].iloc[-21:-1].min()),
-        "resistance": float(df["high"].iloc[-21:-1].max()),
+        # nearest swing zones; fall back to the 20-candle low/high if none is found on that side
+        "support": (levels["supports"][0]["price"] if levels["supports"] else float(df["low"].iloc[-21:-1].min())),
+        "resistance": (levels["resistances"][0]["price"] if levels["resistances"]
+                       else float(df["high"].iloc[-21:-1].max())),
+        "levels": levels,
         "candle_open_ms": int(df["open_time"].iloc[-1]),
     }
 

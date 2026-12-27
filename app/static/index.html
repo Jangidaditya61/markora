@@ -3,6 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <script src="/static/theme.js"></script>
+<script src="/static/sr.js"></script>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <title>Markora</title>
 <style>
@@ -180,9 +181,16 @@ a{color:var(--ac)}
     <div class="row"><span>Risk : Reward</span><b id="p-rr">--</b></div>
     <div class="row"><span>Risk / size</span><b id="p-size">--</b></div>
     <div class="row"><span>Support / Resistance</span><b id="p-sr">--</b></div>
+    <div class="hl" id="p-srnotes"></div>
     <div class="hl" id="p-note"></div>
     <div class="hl" id="p-inv"></div>
    </div>
+  </div>
+
+  <div class="card" id="srcard">
+   <div class="h"><span>Support &amp; resistance</span><small>swing levels, 15m</small></div>
+   <div id="srbody"><div class="placeholder">Loading levels...</div></div>
+   <div class="hl">R = resistance (price tends to stall or fall back), S = support (price tends to bounce). Dots show strength: more touches = stronger. Context only, not a signal.</div>
   </div>
 
   <div class="card">
@@ -302,6 +310,7 @@ function renderState(s){
   $('fgchip').textContent='Fear & Greed '+fg.value;$('fgchip').className='chip '+(fg.value<25||fg.value>75?'warn':'');
   const w=$('fng');if(fg.value<25||fg.value>75){w.style.display='block';w.textContent='Extreme market mood: Fear & Greed is '+fg.value+' ('+fg.label+'). Expect larger, faster moves.'}else w.style.display='none'}
  renderPaper(s.paper);
+ if(i&&i.levels){SR.draw(cs,i.levels);$('srbody').innerHTML=SR.html(i.levels,i.price)}
  // chart lines: running trade else active plan
  const t=s.paper&&s.paper.trade,sp=[];  // dashboard chart = the bot's paper trades only (your own trade lives on /my-trade)
  if(t){sp.push({p:t.entry,c:'#e8ecf3',t:t.status==='OPEN'?'ENTRY':'LIMIT'},{p:t.stop_loss,c:'#ef4444',t:'SL'},{p:t.take_profit,c:'#22c55e',t:'TP'})}
@@ -334,7 +343,7 @@ function renderPlan(P){
  $('ladder').style.display=ok?'block':'none';
  $('p-conf').textContent=P.confidence+'% - '+P.confidence_level;
  $('p-sr').textContent=f(P.support)+' / '+f(P.resistance);
- $('p-note').textContent=P.note||'';$('p-inv').textContent=ok&&P.invalid_if?'Invalid if '+P.invalid_if+'.':'';
+ $('p-srnotes').innerHTML=(P.sr_notes||[]).map(n=>'&bull; '+n).join('<br>');$('p-note').textContent=P.note||'';$('p-inv').textContent=ok&&P.invalid_if?'Invalid if '+P.invalid_if+'.':'';
  if(ok){$('l-tp').textContent=f(P.exit_tp);$('l-en').textContent=f(P.entry);$('l-sl').textContent=f(P.stop_loss);
   $('l-tpd').textContent='('+(P.exit_tp>=P.entry?'+':'')+f(P.exit_tp-P.entry)+')';$('l-sld').textContent='('+(P.stop_loss>=P.entry?'+':'')+f(P.stop_loss-P.entry)+')';
   $('p-enter').textContent=(P.active?'NOW':tm(P.enter_at_ms))+' - '+P.enter_mode;
@@ -404,7 +413,7 @@ $('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});locatio
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('tab-paper').style.display=t.dataset.t==='paper'?'block':'none';$('tab-log').style.display=t.dataset.t==='log'?'block':'none'});
 
 /* ---------- start ---------- */
-applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';tick()});
+applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();SR.reset();lineSig='';tick()});
 (async()=>{try{const me=await jget('/api/me');$('user').textContent=me.user;symLower=me.symbol.toLowerCase()}catch(e){return}
  connectWs();await tick();loadChart();loadLog();
  setInterval(tick,1000);setInterval(loadChart,5000);setInterval(loadLog,15000)})();

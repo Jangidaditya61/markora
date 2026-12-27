@@ -223,7 +223,8 @@ def my_state():
                                st["indicators"], st["signal"], _sigma())
         except ValueError:
             analysis = None
-    return {**snap, "price": st["price"], "analysis": analysis}
+    return {**snap, "price": st["price"], "analysis": analysis,
+            "levels": (st["indicators"] or {}).get("levels")}
 
 
 @app.post("/api/my/open", dependencies=[Depends(require_auth)])

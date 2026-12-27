@@ -3,6 +3,8 @@ Probability is a random-walk (gambler's-ruin) estimate: P(hit target first) = di
 Indicators are used only for the hold/close advice, because testing found no reliable drift to add to it."""
 import math
 
+from .levels import trade_notes
+
 
 def _confidence(side, net, rsi, volume_ok, p):
     """0-100 market confidence for THIS trade: trend alignment 45 + volume 15 + RSI room 15 + odds 25."""
@@ -70,6 +72,7 @@ def analyze(side: str, entry: float, target: float, stop: float | None, price: f
     if atr and pnl >= atr:
         out["notes"].append(f"You are up {pnl:.1f} points (>= 1 ATR). Consider moving your stop to {entry:.2f} (breakeven).")
 
+    out["notes"].extend(trade_notes(side, entry, target, stop, (ind or {}).get("levels")))
     if net <= -2:
         verdict, tone, reason = "CLOSE NOW", "bad", ("Momentum has turned against you (3+ of 4 trend votes). "
                                                       + ("Lock in the profit." if pnl > 0 else "Cut the loss before it grows."))

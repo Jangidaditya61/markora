@@ -2,6 +2,8 @@
 import math
 import time
 
+from .levels import trade_notes
+
 
 def interval_ms(interval: str) -> int:
     n, unit = int(interval[:-1]), interval[-1]
@@ -80,5 +82,7 @@ def build_plan(ind: dict, sig: dict, out: dict, cfg: dict, now_ms: int | None = 
         "invalid_if": ("price closes below EMA(25) or the stop-loss is hit" if long
                        else "price closes above EMA(25) or the stop-loss is hit"),
         "note": "Exit at take-profit, stop-loss, or the time-stop, whichever comes first.",
+        "sr_notes": trade_notes("LONG" if long else "SHORT", entry, tp, sl, ind.get("levels")),
+        "levels": ind.get("levels"),
     })
     return plan
