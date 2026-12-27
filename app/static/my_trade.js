@@ -55,7 +55,7 @@ function render(S){
  const t=S.trade,a=S.analysis;curTrade=t;
  $('formcard').style.display=t?'none':'block';$('livecard').style.display=t?'block':'none';
  $('nolive').style.display=t?'none':'inline';
- drawTrade(t);lastLv=S.levels||null;SR.draw(cs,lastLv);
+ drawTrade(t);lastLv=S.levels||null;
  if(t){
   $('l-side').textContent=t.side;$('l-side').className='badge '+t.side;
   const up=t.pnl_usd>=0;
@@ -119,7 +119,7 @@ $('c-yes').onclick=async()=>{
 $('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.href='/login'};
 
 /* ---------- start ---------- */
-applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';drawTrade(curTrade);SR.reset();SR.draw(cs,lastLv)});
+applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';drawTrade(curTrade)});
 (async()=>{try{const me=await jget('/api/me');$('user').textContent=me.user;symLower=me.symbol.toLowerCase();$('sym').textContent=me.symbol}catch(e){return}
  load();connectWs();await tick();loadChart();
  setInterval(tick,1000);setInterval(loadChart,5000)})();

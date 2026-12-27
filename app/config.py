@@ -28,7 +28,7 @@ DEFAULTS = {
     "scalp_sl_points": 5,
     "scalp_max_hold_minutes": 5,
     "fee_pct": 0.10,
-    "min_confidence": 95,
+    "min_confidence": 80,
     "account_size": 1000,
     "risk_pct": 1.0,
     "news_bullish_above": 0.2,

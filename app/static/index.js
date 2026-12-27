@@ -77,11 +77,12 @@ function renderState(s){
   $('fgchip').textContent='Fear & Greed '+fg.value;$('fgchip').className='chip '+(fg.value<25||fg.value>75?'warn':'');
   const w=$('fng');if(fg.value<25||fg.value>75){w.style.display='block';w.textContent='Extreme market mood: Fear & Greed is '+fg.value+' ('+fg.label+'). Expect larger, faster moves.'}else w.style.display='none'}
  renderPaper(s.paper);
- if(i&&i.levels){SR.draw(cs,i.levels);$('srbody').innerHTML=SR.html(i.levels,i.price)}
+ if(i&&i.levels){$('srbody').innerHTML=SR.html(i.levels,i.price)}   // levels are listed in the card only; the chart stays clean
  // chart lines: running trade else active plan
  const t=s.paper&&s.paper.trade,sp=[];  // dashboard chart = the bot's paper trades only (your own trade lives on /my-trade)
  if(t){sp.push({p:t.entry,c:'#e8ecf3',t:t.status==='OPEN'?'ENTRY':'LIMIT'},{p:t.stop_loss,c:'#ef4444',t:'SL'},{p:t.take_profit,c:'#22c55e',t:'TP'})}
- else if(lastPlan&&lastPlan.active){sp.push({p:lastPlan.stop_loss,c:'#ef4444',t:'SL'},{p:lastPlan.exit_tp,c:'#22c55e',t:'TP'})}
+ else if(lastPlan&&lastPlan.action&&lastPlan.action!=='NO TRADE'&&lastPlan.stop_loss!=null){   // only a plan that passed the confidence gate
+  sp.push({p:lastPlan.entry,c:'#e8ecf3',t:(lastPlan.action.startsWith('BUY')?'BUY':'SELL')+' ENTRY'},{p:lastPlan.stop_loss,c:'#ef4444',t:'STOP LOSS'},{p:lastPlan.exit_tp,c:'#22c55e',t:'TARGET'})}
  setLines(sp);
  firstState=false;
 }
@@ -180,7 +181,7 @@ $('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});locatio
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('tab-paper').style.display=t.dataset.t==='paper'?'block':'none';$('tab-log').style.display=t.dataset.t==='log'?'block':'none'});
 
 /* ---------- start ---------- */
-applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();SR.reset();lineSig='';tick()});
+applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';tick()});
 (async()=>{try{const me=await jget('/api/me');$('user').textContent=me.user;symLower=me.symbol.toLowerCase()}catch(e){return}
  connectWs();await tick();loadChart();loadLog();
  setInterval(tick,1000);setInterval(loadChart,5000);setInterval(loadLog,15000)})();
