@@ -41,6 +41,9 @@ function connectWs(){
 }
 
 /* ---------- render state ---------- */
+let lastLv=null,lastLvPrice=null;
+function paintSR(){if(!lastLv)return;const on=SR.on();$('srbody').innerHTML=SR.html(lastLv,lastLvPrice)+(on?SR.setupsHtml(lastLv.setups):'');SR.draw(cs,lastLv,on)}
+SR.bind($('srtog'),()=>{SR.reset();paintSR()});
 let lastHistId=null,lastTradeId=null,lastPlan=null,firstState=true;
 function renderState(s){
  $('sym').textContent=s.symbol;
@@ -77,7 +80,7 @@ function renderState(s){
   $('fgchip').textContent='Fear & Greed '+fg.value;$('fgchip').className='chip '+(fg.value<25||fg.value>75?'warn':'');
   const w=$('fng');if(fg.value<25||fg.value>75){w.style.display='block';w.textContent='Extreme market mood: Fear & Greed is '+fg.value+' ('+fg.label+'). Expect larger, faster moves.'}else w.style.display='none'}
  renderPaper(s.paper);
- if(i&&i.levels){$('srbody').innerHTML=SR.html(i.levels,i.price)}   // levels are listed in the card only; the chart stays clean
+ if(i&&i.levels){lastLv=i.levels;lastLvPrice=i.price;paintSR()}
  // chart lines: running trade else active plan
  const t=s.paper&&s.paper.trade,sp=[];  // dashboard chart = the bot's paper trades only (your own trade lives on /my-trade)
  if(t){sp.push({p:t.entry,c:'#e8ecf3',t:t.status==='OPEN'?'ENTRY':'LIMIT'},{p:t.stop_loss,c:'#ef4444',t:'SL'},{p:t.take_profit,c:'#22c55e',t:'TP'})}
@@ -181,7 +184,7 @@ $('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});locatio
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('tab-paper').style.display=t.dataset.t==='paper'?'block':'none';$('tab-log').style.display=t.dataset.t==='log'?'block':'none'});
 
 /* ---------- start ---------- */
-applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';tick()});
+applyChartTheme();window.addEventListener('themechange',()=>{applyChartTheme();lineSig='';SR.reset();paintSR();tick()});
 (async()=>{try{const me=await jget('/api/me');$('user').textContent=me.user;symLower=me.symbol.toLowerCase()}catch(e){return}
  connectWs();await tick();loadChart();loadLog();
  setInterval(tick,1000);setInterval(loadChart,5000);setInterval(loadLog,15000)})();

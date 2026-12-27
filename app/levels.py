@@ -65,8 +65,37 @@ def find_levels(df: pd.DataFrame, atr: float, price: float, window: int = 3,
     margin = tol / 2  # a level this close to price counts as "at" price, on neither side
     below = sorted((z for z in zones if z["price"] < price - margin), key=lambda z: price - z["price"])
     above = sorted((z for z in zones if z["price"] > price + margin), key=lambda z: z["price"] - price)
-    return {"supports": [item(z) for z in below[:max_each]],
-            "resistances": [item(z) for z in above[:max_each]]}
+    out = {"supports": [item(z) for z in below[:max_each]],
+           "resistances": [item(z) for z in above[:max_each]]}
+    out["setups"] = sr_setups(out, atr, price)
+    return out
+
+
+def sr_setups(levels: dict, atr: float, price: float, buffer_atr: float = 0.3) -> dict:
+    """Two level-based ideas, both drawn from the nearest support and resistance:
+      BUY  : enter at the nearest support, stop just below it, target the nearest resistance.
+      SELL : enter at the nearest resistance, stop just above it, target the nearest support.
+    Context only: these are not confidence-gated and have not been back-tested."""
+    sup, res = levels.get("supports") or [], levels.get("resistances") or []
+    out = {"buy": None, "sell": None}
+    if not sup or not res:
+        return out
+    buf = max(buffer_atr * (atr or 0), price * 0.0004)   # room beyond the level so a wick does not stop you out
+    s1, r1 = sup[0], res[0]
+
+    def build(entry_lv, stop, target, side):
+        entry = entry_lv["price"]
+        risk, reward = abs(entry - stop), abs(target - entry)
+        if risk <= 0 or reward <= 0:
+            return None
+        return {"side": side, "entry": round(entry, 2), "stop": round(stop, 2), "target": round(target, 2),
+                "risk": round(risk, 2), "reward": round(reward, 2), "rr": round(reward / risk, 2),
+                "strength": entry_lv["strength"], "touches": entry_lv["touches"],
+                "away": round(entry - price, 2)}          # how far price is from the entry (negative = below price)
+
+    out["buy"] = build(s1, s1["zone"][0] - buf, r1["price"], "BUY")
+    out["sell"] = build(r1, r1["zone"][1] + buf, s1["price"], "SELL")
+    return out
 
 
 STRENGTH = {1: "weak", 2: "moderate", 3: "strong"}
