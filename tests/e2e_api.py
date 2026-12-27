@@ -33,7 +33,11 @@ def run(v, base, i):
     chk("protected API 401 when signed out", call("GET", "/api/state").status_code == 401)
     chk("login page loads", call("GET", "/login").status_code == 200)
     chk("login hint endpoint", call("GET", "/api/login-hint").status_code == 200)
-    chk("wrong password rejected", call("POST", "/api/login", json={"username": "trader", "password": "nope"}).status_code == 401)
+    chk("API docs are not public", call("GET", "/openapi.json").status_code != 200)
+    h = call("GET", "/login").headers
+    chk("security headers present", "frame-ancestors" in h.get("content-security-policy", "") and h.get("x-content-type-options") == "nosniff")
+    if i % 10 == 0:   # the login limiter allows only a few wrong guesses per 15 minutes, so do this only now and then
+        chk("wrong password rejected", call("POST", "/api/login", json={"username": "trader", "password": "nope"}).status_code == 401)
     r = call("POST", "/api/login", json={"username": "trader", "password": "trader123"})
     chk("login succeeds", r.status_code == 200 and r.json().get("ok"), r.text[:80])
     chk("session cookie is HttpOnly", "httponly" in r.headers.get("set-cookie", "").lower())

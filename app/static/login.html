@@ -62,6 +62,10 @@ button.go:disabled{opacity:.7;cursor:wait;transform:none}
   <label for="p">Password</label>
   <div class="field"><input id="p" name="password" type="password" autocomplete="current-password" required>
    <button type="button" class="eye" id="eye">show</button></div>
+  <div id="codebox" style="display:none">
+   <label for="c">Authenticator code</label>
+   <div class="field"><input id="c" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="6-digit code"></div>
+  </div>
  </div>
  <div class="err" id="err"></div>
  <button class="go" id="go" type="submit">Sign in</button>

@@ -12,13 +12,16 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .engine import Engine
-from .security import HSTS, LoginLimiter, SECURITY_HEADERS, client_ip, finite_number, safe_json
+from .security import (HSTS, LoginLimiter, SECURITY_HEADERS, Totp, client_ip, finite_number, safe_json,
+                       verify_password)
 from .tradecheck import analyze
 
 engine = Engine()
-if os.environ.get("SIGNALBOT_ENV") == "production" and engine.cfg["auth_password"] in ("trader123", ""):
+if os.environ.get("SIGNALBOT_ENV") == "production" and not engine.cfg["auth_password_hash"] \
+        and engine.cfg["auth_password"] in ("trader123", ""):
     raise SystemExit("Refusing to start in production with the default password. "
-                     "Set BOT_AUTH_PASSWORD to a strong password.")
+                     "Set BOT_AUTH_PASSWORD_HASH (recommended) or BOT_AUTH_PASSWORD.")
+TOTP = Totp(engine.cfg["totp_secret"]) if engine.cfg["totp_secret"] else None
 STATIC = Path(__file__).parent / "static"
 SESSIONS: dict[str, float] = {}  # token -> expiry (in memory; restart = everyone signs in again)
 COOKIE = "session"
@@ -80,11 +83,17 @@ def login_page(request: Request):
     return RedirectResponse("/") if _authed(request) else FileResponse(STATIC / "login.html", headers=NO_CACHE)
 
 
+@app.get("/api/login-options")
+def login_options():
+    return {"totp": TOTP is not None}
+
+
 @app.get("/api/login-hint")
 def login_hint():
     """Pre-fills the login form on a local install. Only while the password is still the default
     and never in production, so a changed or hosted password is never revealed."""
-    if os.environ.get("SIGNALBOT_ENV") == "production" or engine.cfg["auth_password"] != "trader123":
+    if os.environ.get("SIGNALBOT_ENV") == "production" or engine.cfg["auth_password_hash"] \
+            or engine.cfg["auth_password"] != "trader123":
         return {}
     return {"username": engine.cfg["auth_user"], "password": engine.cfg["auth_password"]}
 
@@ -103,10 +112,12 @@ async def login(request: Request, response: Response):
                             headers={"Retry-After": str(retry)})
     body = await safe_json(request)
     ok_user = hmac.compare_digest(str(body.get("username", "")), str(engine.cfg["auth_user"]))
-    ok_pass = hmac.compare_digest(str(body.get("password", "")), str(engine.cfg["auth_password"]))
-    if not (ok_user and ok_pass):
+    stored = engine.cfg["auth_password_hash"] or str(engine.cfg["auth_password"])
+    ok_pass = verify_password(str(body.get("password", "")), stored)
+    ok_code = TOTP.verify(body.get("code", "")) if TOTP else True   # always evaluated: no hint about which part failed
+    if not (ok_user and ok_pass and ok_code):
         await asyncio.sleep(1)  # slow down password guessing
-        raise HTTPException(401, "Wrong username or password")
+        raise HTTPException(401, "Wrong username, password or code")
     LIMITER.success(ip, ticket)
     now = time.time()
     _purge_sessions(now)

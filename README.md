@@ -28,3 +28,12 @@ Data credits: Binance, CryptoPanic (news), Alternative.me (Fear & Greed), CoinGe
 Notes: the region is Frankfurt because Binance Futures blocks US IPs. The free plan sleeps after ~15 min
 without visits and its disk is wiped on restart (paper-trade logs are lost); use a paid plan or a small VPS
 for always-on. Any `BOT_<SETTING>` environment variable overrides `config.json`.
+
+## Security notes
+
+- **Login:** at most 5 wrong guesses per address per 15 minutes (20 across all addresses), then it locks for a while.
+- **Password hash (recommended for hosting):** run `python tools/hash_password.py`, set `BOT_AUTH_PASSWORD_HASH` on your host and delete `BOT_AUTH_PASSWORD`.
+- **Two-step login (optional):** run `python tools/totp_setup.py`, add the key to an authenticator app and set `BOT_TOTP_SECRET` on your host.
+- **Headers:** strict Content-Security-Policy (no inline scripts, chart library served from this app), `X-Frame-Options: DENY`, `nosniff`, and HSTS over HTTPS.
+- **Dependencies:** pinned in `requirements.txt` (run `pip install -r requirements-dev.txt` for tests). Re-check with `pip-audit -r requirements.txt` now and then.
+- Sessions live in memory, so every restart signs everyone out. The app places no real orders and holds no exchange keys.

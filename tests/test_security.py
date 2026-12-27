@@ -166,3 +166,34 @@ def test_front_end_escapes_headlines_and_checks_urls():
     js = (Path(main.STATIC) / "index.js").read_text(encoding="utf-8")
     assert "esc(h.title)" in js and "safeUrl(h.url)" in js
     assert "${h.title}" not in js and "${h.url}" not in js
+
+
+# ---------------- password hash + MFA login
+def test_login_with_password_hash(fresh_client, monkeypatch):
+    monkeypatch.setitem(main.engine.cfg, "auth_password_hash", hash_password("a-Very-Long-pass-123"))
+    assert fresh_client.post("/api/login", json=creds("trader123")).status_code in (401, 429)
+    main.LIMITER = LoginLimiter()
+    assert fresh_client.post("/api/login", json=creds("a-Very-Long-pass-123")).status_code == 200
+
+
+def test_login_hint_hidden_when_hash_set(fresh_client, monkeypatch):
+    monkeypatch.setitem(main.engine.cfg, "auth_password_hash", hash_password("x" * 14))
+    assert fresh_client.get("/api/login-hint").json() == {}
+
+
+def test_totp_login_needs_valid_code_and_code_is_single_use(fresh_client, monkeypatch):
+    from app.security import _hotp
+    secret = new_totp_secret()
+    monkeypatch.setattr(main, "TOTP", Totp(secret))
+    assert fresh_client.get("/api/login-options").json() == {"totp": True}
+    body = creds()
+    assert fresh_client.post("/api/login", json=body).status_code == 401               # no code
+    assert fresh_client.post("/api/login", json={**body, "code": "000000"}).status_code == 401
+    code = _hotp(secret, int(time.time() // 30))
+    assert fresh_client.post("/api/login", json={**body, "code": code}).status_code == 200
+    assert fresh_client.post("/api/login", json={**body, "code": code}).status_code == 401  # replay refused
+
+
+def test_no_totp_by_default(fresh_client, monkeypatch):
+    monkeypatch.setattr(main, "TOTP", None)
+    assert fresh_client.get("/api/login-options").json() == {"totp": False}

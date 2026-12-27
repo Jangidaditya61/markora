@@ -5,6 +5,7 @@ function mark(id,st){const el=$(id);el.className=st;el.firstElementChild.innerHT
 $('eye').onclick=()=>{const p=$('p');p.type=p.type==='password'?'text':'password';$('eye').textContent=p.type==='password'?'show':'hide'};
 // pre-fill the default local login (server only sends it while the password is still the default)
 fetch('/api/login-hint').then(r=>r.json()).then(h=>{if(h.username){$('u').value=h.username;$('p').value=h.password}}).catch(()=>{});
+fetch('/api/login-options').then(r=>r.json()).then(o=>{if(o.totp){$('codebox').style.display='block';$('c').required=true}}).catch(()=>{});
 // live price teaser from Binance (public)
 (async()=>{try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDC');const j=await r.json();$('tk').textContent='ETHUSDC '+Number(j.price).toFixed(2)}catch(e){$('tk').textContent='ETHUSDC'}})();
 function fail(msg){const e=$('err');e.textContent=msg;e.style.display='block';const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}
@@ -14,7 +15,7 @@ $('card').onsubmit=async ev=>{
  $('steps').style.display='block';['s1','s2','s3','s4'].forEach(i=>mark(i,''));$('bar').style.width='0';
  mark('s1','run');
  let res;
- try{res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value})})}
+ try{res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value,code:$('c').value})})}
  catch(e){mark('s1','bad');fail('Cannot reach the server.');go.disabled=false;go.textContent='Sign in';return}
  if(!res.ok){mark('s1','bad');const j=await res.json().catch(()=>({}));fail(j.detail||'Sign in failed');go.disabled=false;go.textContent='Sign in';return}
  mark('s1','ok');$('bar').style.width='25%';await sleep(250);

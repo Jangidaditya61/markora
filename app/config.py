@@ -21,6 +21,8 @@ DEFAULTS = {
     "fast_entry": True,
     "auth_user": "trader",
     "auth_password": "trader123",
+    "auth_password_hash": "",   # scrypt hash from tools/hash_password.py; when set, auth_password is ignored
+    "totp_secret": "",          # base32 secret from tools/totp_setup.py; when set, login also needs a 6-digit code
     "session_hours": 12,
     "scalp_tp_points": 5,
     "scalp_sl_points": 5,
