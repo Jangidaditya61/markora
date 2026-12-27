@@ -50,6 +50,12 @@ def run(v, base, i):
     chk("state price is a number", isinstance(st.get("price"), (int, float)))
     ind = st.get("indicators") or {}
     chk("indicators sane (RSI 0-100, ATR>0)", 0 <= ind.get("rsi", -1) <= 100 and ind.get("atr", 0) > 0, str(ind)[:100])
+    lv = ind.get("levels") or {}
+    sup, res = lv.get("supports", []), lv.get("resistances", [])
+    chk("S/R levels present", bool(sup) and bool(res), str(lv)[:120])
+    chk("supports below price, resistances above", all(x["price"] < st["price"] for x in sup) and all(x["price"] > st["price"] for x in res))
+    chk("levels sorted nearest first", [abs(x["dist"]) for x in sup] == sorted(abs(x["dist"]) for x in sup) and [x["dist"] for x in res] == sorted(x["dist"] for x in res))
+    chk("level fields (strength 1-3, touches, zone)", all(1 <= x["strength"] <= 3 and "touches" in x and len(x["zone"]) == 2 for x in sup + res))
     cj = call("GET", "/api/candles").json()
     cs = cj if isinstance(cj, list) else cj.get("candles", [])
     chk("candles returned (>=50)", len(cs) >= 50, str(len(cs)))
@@ -117,6 +123,8 @@ def run(v, base, i):
         d = r.json()
         tr = d.get("trade") or {}
         e = tr.get("entry_check") or {}
+        chk("my/state returns levels + S/R notes", bool(call("GET", "/api/my/state").json().get("levels")) and
+            any("esistance" in n or "upport" in n or "level" in n for n in (call("GET", "/api/my/state").json().get("analysis") or {}).get("notes", [])), "")
         chk("entry_check frozen values saved", all(k in e for k in ("confidence", "p_target", "close_confidence")), str(e))
         chk("my/open second -> 409 (one live trade only)", call("POST", "/api/my/open", json={"side": "LONG", "entry": px, "target": px + 5}).status_code == 409)
         time.sleep(1.2)
