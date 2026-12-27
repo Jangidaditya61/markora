@@ -110,3 +110,14 @@
     names: ORDER.slice()
   };
 })();
+
+
+/* Escape any server/third-party text before it goes into innerHTML; links must be http(s). */
+window.esc = function (x) {
+  return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+  });
+};
+window.safeUrl = function (u) {
+  return /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
+};

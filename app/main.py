@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .engine import Engine
+from .security import HSTS, LoginLimiter, SECURITY_HEADERS, client_ip, finite_number, safe_json
 from .tradecheck import analyze
 
 engine = Engine()
@@ -21,6 +22,7 @@ if os.environ.get("SIGNALBOT_ENV") == "production" and engine.cfg["auth_password
 STATIC = Path(__file__).parent / "static"
 SESSIONS: dict[str, float] = {}  # token -> expiry (in memory; restart = everyone signs in again)
 COOKIE = "session"
+LIMITER = LoginLimiter()
 
 
 @asynccontextmanager
@@ -30,7 +32,17 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="Markora", lifespan=lifespan)
+app = FastAPI(title="Markora", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if request.url.scheme == "https":   # behind Render's proxy, --proxy-headers makes this reflect the real scheme
+        response.headers.setdefault("Strict-Transport-Security", HSTS)
+    return response
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -77,17 +89,30 @@ def login_hint():
     return {"username": engine.cfg["auth_user"], "password": engine.cfg["auth_password"]}
 
 
+def _purge_sessions(now: float):
+    for tok in [t for t, exp in SESSIONS.items() if exp <= now]:
+        SESSIONS.pop(tok, None)
+
+
 @app.post("/api/login")
 async def login(request: Request, response: Response):
-    body = await request.json()
+    ip = client_ip(request)
+    retry, ticket = LIMITER.begin(ip)          # counted BEFORE the password check, so parallel guesses can't slip through
+    if retry:
+        raise HTTPException(429, f"Too many login attempts. Try again in {max(1, round(retry / 60))} minute(s).",
+                            headers={"Retry-After": str(retry)})
+    body = await safe_json(request)
     ok_user = hmac.compare_digest(str(body.get("username", "")), str(engine.cfg["auth_user"]))
     ok_pass = hmac.compare_digest(str(body.get("password", "")), str(engine.cfg["auth_password"]))
     if not (ok_user and ok_pass):
         await asyncio.sleep(1)  # slow down password guessing
         raise HTTPException(401, "Wrong username or password")
+    LIMITER.success(ip, ticket)
+    now = time.time()
+    _purge_sessions(now)
     token = secrets.token_urlsafe(32)
     hours = float(engine.cfg["session_hours"])
-    SESSIONS[token] = time.time() + hours * 3600
+    SESSIONS[token] = now + hours * 3600
     response.set_cookie(COOKIE, token, httponly=True, samesite="lax",
                         secure=request.url.scheme == "https", max_age=int(hours * 3600))
     return {"ok": True, "user": engine.cfg["auth_user"]}
@@ -112,7 +137,7 @@ def state():
 
 @app.get("/api/log", dependencies=[Depends(require_auth)])
 def log(limit: int = 50):
-    return engine.read_log(limit)
+    return engine.read_log(max(1, min(int(limit), 500)))
 
 
 @app.get("/api/candles", dependencies=[Depends(require_auth)])
@@ -181,10 +206,7 @@ def _num(b, key, label, optional=False):
         if optional:
             return None
         raise ValueError(f"Enter the {label}")
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        raise ValueError(f"{label.capitalize()} must be a number")
+    return finite_number(raw, label)
 
 
 def _analyze(b, price):
@@ -200,7 +222,7 @@ async def trade_check(request: Request):
     if st["price"] is None:
         raise HTTPException(503, "No live price yet")
     try:
-        return _analyze(await request.json(), st["price"])
+        return _analyze(await safe_json(request), st["price"])
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -235,13 +257,13 @@ async def my_open(request: Request):
         raise HTTPException(503, "No live price yet")
     if engine.my.trade:
         raise HTTPException(409, "You already have a live trade. Close it before adding another.")
-    b = await request.json()
+    b = await safe_json(request)
     try:
         a = _analyze(b, st["price"])                     # validates side / target / stop
         size = _num(b, "size", "size", optional=True)
         size = 1.0 if size is None else size
-        if size <= 0:
-            raise ValueError("Size must be greater than 0")
+        if size <= 0 or size > 100000:
+            raise ValueError("Size must be between 0 and 100000")
         at_entry = analyze(a["side"], a["entry"], a["target"], a["stop"], a["entry"],   # as if price == entry
                            st["indicators"], st["signal"], _sigma())
         frozen = {k: at_entry.get(k) for k in ("confidence", "confidence_level", "p_target", "close_confidence",

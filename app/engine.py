@@ -2,6 +2,7 @@
 import asyncio
 import requests
 import csv
+import logging
 import time
 from datetime import datetime, timezone
 
@@ -11,6 +12,8 @@ from .signal_logic import gated_signal, news_label
 from .paper import PaperTrader
 from .plan import build_plan
 from . import sources
+
+log = logging.getLogger("markora")   # log error TYPES only: exception text can contain URLs with API tokens
 
 LOG_FIELDS = ["time", "price", "ema7", "ema25", "macd_hist", "rsi", "atr", "volume",
               "volume_avg10", "news_score", "news_label", "score", "signal",
@@ -80,7 +83,8 @@ class Engine:
                      label=news_label(res["score"], self.cfg["news_bullish_above"],
                                       self.cfg["news_bearish_below"]))
         except Exception as e:
-            n.update(error=str(e), label="neutral", score=None)
+            log.warning("news fetch failed: %s", type(e).__name__)
+            n.update(error="News source unavailable", label="neutral", score=None)
         n["updated"] = now_iso()
 
     def _fng_cycle(self):
@@ -153,7 +157,8 @@ class Engine:
             yield {"id": "error", "status": "error",
                    "detail": "Binance is not reachable right now (tried 3 times). Check your internet and try again."}
         except Exception as e:
-            yield {"id": "error", "status": "error", "detail": str(e)}
+            log.warning("analysis failed: %s", type(e).__name__)
+            yield {"id": "error", "status": "error", "detail": "Analysis failed. Please try again."}
 
     def read_log(self, limit: int = 50) -> list[dict]:
         if not self.log_path.exists():
