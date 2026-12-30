@@ -24,15 +24,29 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class _Paused(Exception):
+    """We are deliberately not calling Binance for a while after a rate limit / ban."""
+
+    def __init__(self, seconds: float):
+        super().__init__(f"paused {int(seconds)}s")
+        self.seconds = seconds
+
+
 def explain_error(e: Exception) -> str:
     """A safe, specific reason for the screen: only an HTTP status or the error type, never the URL or its query
     string (a news URL carries an API token)."""
     if isinstance(e, (requests.Timeout, requests.ConnectionError)):
         return "Binance is not reachable right now (tried 3 times). Check your internet and try again."
+    if isinstance(e, _Paused):
+        return (f"Binance has limited this server's requests. The bot is waiting about {max(1, round(e.seconds / 60))} "
+                "minute(s) and will reconnect by itself.")
     if isinstance(e, requests.HTTPError) and getattr(e, "response", None) is not None:
         code = e.response.status_code
-        if code in (429, 418):
-            return f"Binance is rate-limiting this server (HTTP {code}). Wait a minute and try again."
+        if code == 418:
+            return ("Binance has temporarily blocked this server's address (HTTP 418) after too many requests. "
+                    "It clears by itself; the bot is backing off and will reconnect.")
+        if code == 429:
+            return "Binance is rate-limiting this server (HTTP 429). The bot is backing off and will reconnect."
         if code in (403, 451):
             return (f"Binance is blocking this server's location (HTTP {code}). "
                     "Host the app in a region Binance allows, such as Frankfurt or Singapore.")
@@ -61,15 +75,33 @@ class Engine:
         self._last_logged = None
         self._news_at = 0.0
         self._fng_at = 0.0
+        self._blocked_until = 0.0   # no Binance calls before this time (after a 429/418)
+        self._backoff_n = 0
         self.paper = PaperTrader(DATA_DIR, self.cfg["fee_pct"])
         self.my = PaperTrader(DATA_DIR, self.cfg["fee_pct"], "my_trades_log.csv", "my_trade.json")
         self.log_path = DATA_DIR / self.cfg["log_file"]
 
     # ---- cycle pieces (blocking calls run in a thread) ----
+    def _note_block(self, e: Exception):
+        """After a 429/418 stay away from Binance: for as long as it asked, and at least 1, 2, 4... minutes (max 15)."""
+        if not isinstance(e, sources.RateLimited):
+            return
+        wait = max(e.retry_after, min(900.0, 60.0 * 2 ** self._backoff_n))
+        self._backoff_n += 1
+        self._blocked_until = time.time() + wait
+        log.warning("binance rate limit HTTP %s: pausing %ds", e.status, int(wait))
+
+    def _check_not_blocked(self):
+        left = self._blocked_until - time.time()
+        if left > 0:
+            raise _Paused(left)
+
     def _price_cycle(self):
         errors = []
         try:
+            self._check_not_blocked()
             df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
+            self._backoff_n = 0
             ind = compute_indicators(df)
             sig, out = gated_signal(ind, self.state["news"]["label"], self.cfg)
             self.state.update(price=ind["price"], price_source="Binance Futures",
@@ -80,7 +112,8 @@ class Engine:
             self._last_price_ts = time.time()
             self._log(ind, sig)
         except Exception as e:  # FR / reliability: fall back to CoinGecko, price only
-            errors.append(f"Binance: {e}")
+            self._note_block(e)
+            errors.append(f"Binance: {explain_error(e)}")   # never the raw error: it contains the request URL
             try:
                 price = sources.fetch_coingecko_price(self.cfg["coingecko_demo_key"])
                 self.state.update(price=price, price_source="CoinGecko",
@@ -141,7 +174,9 @@ class Engine:
         try:
             yield step("candles", "Fetching 15m candles from Binance")
             t = time.time()
+            self._check_not_blocked()          # do not touch Binance while it has us on a cool-down
             df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
+            self._backoff_n = 0
             yield {"id": "candles", "status": "done", "ms": round((time.time() - t) * 1000),
                    "detail": f"{len(df)} candles, last close {df['close'].iloc[-1]:.2f}"}
 
@@ -176,6 +211,7 @@ class Engine:
             yield {"id": "result", "status": "done", "plan": plan, "signal": sig,
                    "total_ms": round((time.time() - t0) * 1000)}
         except Exception as e:
+            self._note_block(e)
             code = getattr(getattr(e, "response", None), "status_code", None)
             log.warning("analysis failed: %s%s", type(e).__name__, f" (HTTP {code})" if code else "")
             yield {"id": "error", "status": "error", "detail": explain_error(e)}

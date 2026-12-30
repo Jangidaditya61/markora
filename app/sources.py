@@ -6,8 +6,27 @@ import requests
 TIMEOUT = 8
 
 
+class RateLimited(requests.HTTPError):
+    """Binance answered 429 (slow down) or 418 (this IP is banned for a while). Do NOT retry at once: keep away
+    for `retry_after` seconds, otherwise the ban only gets longer."""
+
+    def __init__(self, response, retry_after: float):
+        super().__init__(f"HTTP {response.status_code}", response=response)
+        self.status = response.status_code
+        self.retry_after = retry_after
+
+
+def _retry_after(r) -> float:
+    try:
+        v = float(r.headers.get("Retry-After", ""))
+    except (TypeError, ValueError):
+        v = 0.0
+    return v if v > 0 else (180.0 if r.status_code == 418 else 60.0)
+
+
 def _get(url: str, params=None, headers=None, retries: int = 3):
-    """GET that retries with a growing delay on timeouts, connection errors, HTTP 429 and 5xx."""
+    """GET that retries with a growing delay on timeouts, connection errors and 5xx.
+    429/418 are never retried here: they raise RateLimited so the caller can back off."""
     delay = 0.7
     for attempt in range(retries):
         last = attempt == retries - 1
@@ -19,7 +38,9 @@ def _get(url: str, params=None, headers=None, retries: int = 3):
             time.sleep(delay)
             delay *= 2
             continue
-        if (r.status_code == 429 or r.status_code >= 500) and not last:
+        if r.status_code in (418, 429):
+            raise RateLimited(r, _retry_after(r))
+        if r.status_code >= 500 and not last:
             time.sleep(delay)
             delay *= 2
             continue

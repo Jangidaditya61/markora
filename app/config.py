@@ -12,7 +12,7 @@ DEFAULTS = {
     "coingecko_demo_key": "",
     "symbol": "ETHUSDC",
     "interval": "15m",
-    "poll_seconds": 1,
+    "poll_seconds": 3,   # server-side refresh; the browser gets live ticks from Binance directly
     "news_poll_seconds": 300,
     "stale_after_seconds": 15,
     "sl_atr": 1.5,
