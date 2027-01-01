@@ -58,6 +58,48 @@ def fetch_binance_klines(symbol: str, interval: str, limit: int = 200) -> pd.Dat
     return df[["open_time", "open", "high", "low", "close", "volume"]]
 
 
+_FRAME_COLS = ["open_time", "open", "high", "low", "close", "volume"]
+
+
+def _frame(rows) -> pd.DataFrame:
+    """rows: [open_time_ms, open, high, low, close, volume] in any order; returns oldest first, floats."""
+    df = pd.DataFrame(rows, columns=_FRAME_COLS)
+    for c in _FRAME_COLS:
+        df[c] = df[c].astype(float)
+    df["open_time"] = df["open_time"].astype("int64")
+    return df.sort_values("open_time").reset_index(drop=True)
+
+
+_BYBIT_IV = {"1m": "1", "3m": "3", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240", "1d": "D"}
+
+
+def fetch_bybit_klines(symbol: str, interval: str, limit: int = 200) -> pd.DataFrame:
+    """Backup feed (no key needed): Bybit USDT perpetual."""
+    data = _get("https://api.bybit.com/v5/market/kline",
+                {"category": "linear", "symbol": symbol, "interval": _BYBIT_IV.get(interval, "15"), "limit": limit})
+    if data.get("retCode") != 0:
+        raise RuntimeError("Bybit returned an error")
+    return _frame([r[:6] for r in data["result"]["list"]])
+
+
+_OKX_BAR = {"1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1H", "2h": "2H", "4h": "4H", "1d": "1D"}
+
+
+def fetch_okx_klines(symbol: str, interval: str, limit: int = 200) -> pd.DataFrame:
+    """Second backup feed (no key needed): OKX USDT perpetual swap. Volume is taken in ETH (column 6), not contracts."""
+    inst = symbol if "-" in symbol else symbol.replace("USDT", "-USDT") + "-SWAP"
+    data = _get("https://www.okx.com/api/v5/market/candles",
+                {"instId": inst, "bar": _OKX_BAR.get(interval, "15m"), "limit": limit})
+    if data.get("code") != "0":
+        raise RuntimeError("OKX returned an error")
+    return _frame([[r[0], r[1], r[2], r[3], r[4], r[6]] for r in data["data"]])
+
+
+def backup_symbol(symbol: str) -> str:
+    """ETHUSDC (Binance) -> ETHUSDT (the pair the backup exchanges list most liquidly)."""
+    return symbol[:-4] + "USDT" if symbol.endswith("USDC") else symbol
+
+
 def fetch_coingecko_price(api_key: str) -> float:
     if not api_key:
         raise RuntimeError("CoinGecko demo key missing in config.json")

@@ -91,6 +91,28 @@ class Engine:
         self._blocked_until = time.time() + wait
         log.warning("binance rate limit HTTP %s: pausing %ds", e.status, int(wait))
 
+    def _load_candles(self):
+        """Candles from Binance; if Binance is paused, rate-limiting us or unreachable, from a backup exchange.
+        Returns (DataFrame, source name). Raises the Binance error if every source fails."""
+        sym, iv = self.cfg["symbol"], self.cfg["interval"]
+        first_error = None
+        try:
+            self._check_not_blocked()
+            df = sources.fetch_binance_klines(sym, iv)
+            self._backoff_n = 0
+            return df, "Binance Futures"
+        except Exception as e:
+            self._note_block(e)
+            first_error = e
+        if self.cfg.get("use_backup_feeds", True):
+            alt = sources.backup_symbol(sym)
+            for name, fn in (("Bybit (backup)", sources.fetch_bybit_klines), ("OKX (backup)", sources.fetch_okx_klines)):
+                try:
+                    return fn(alt, iv), name
+                except Exception as e2:
+                    log.warning("backup feed %s failed: %s", name, type(e2).__name__)
+        raise first_error
+
     def _check_not_blocked(self):
         left = self._blocked_until - time.time()
         if left > 0:
@@ -99,12 +121,10 @@ class Engine:
     def _price_cycle(self):
         errors = []
         try:
-            self._check_not_blocked()
-            df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
-            self._backoff_n = 0
+            df, src = self._load_candles()
             ind = compute_indicators(df)
             sig, out = gated_signal(ind, self.state["news"]["label"], self.cfg)
-            self.state.update(price=ind["price"], price_source="Binance Futures",
+            self.state.update(price=ind["price"], price_source=src,
                               indicators=ind, indicators_paused=False, signal=sig)
             self.state["outlook"] = out
             self.state["plan"] = build_plan(ind, sig, self.state["outlook"], self.cfg)
@@ -174,11 +194,9 @@ class Engine:
         try:
             yield step("candles", "Fetching 15m candles from Binance")
             t = time.time()
-            self._check_not_blocked()          # do not touch Binance while it has us on a cool-down
-            df = sources.fetch_binance_klines(self.cfg["symbol"], self.cfg["interval"])
-            self._backoff_n = 0
+            df, src = self._load_candles()    # Binance first; backup exchange if Binance is limiting us
             yield {"id": "candles", "status": "done", "ms": round((time.time() - t) * 1000),
-                   "detail": f"{len(df)} candles, last close {df['close'].iloc[-1]:.2f}"}
+                   "detail": f"{len(df)} candles from {src}, last close {df['close'].iloc[-1]:.2f}"}
 
             yield step("indicators", "Computing EMA, MACD, RSI, ATR")
             t = time.time()
@@ -201,7 +219,7 @@ class Engine:
             yield step("plan", "Building the trade plan")
             t = time.time()
             plan = build_plan(ind, sig, out, self.cfg)
-            self.state.update(price=ind["price"], price_source="Binance Futures", indicators=ind,
+            self.state.update(price=ind["price"], price_source=src, indicators=ind,
                               indicators_paused=False, signal=sig, outlook=out, plan=plan)
             self.candles = candle_series(df)
             self._last_price_ts = time.time()

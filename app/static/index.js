@@ -46,6 +46,7 @@ function paintSR(){if(!lastLv)return;const on=SR.on();$('srbody').innerHTML=SR.h
 SR.bind($('srtog'),()=>{SR.reset();paintSR()});
 let lastHistId=null,lastTradeId=null,lastPlan=null,firstState=true;
 function renderState(s){
+ const sc=$('srcchip'),ps=s.price_source||'';if(ps&&!/^Binance/.test(ps)){sc.textContent='Data: '+ps;sc.title='Binance is limiting this server, so candles come from a backup exchange. Prices can differ slightly from Binance.';sc.style.display=''}else sc.style.display='none';
  $('sym').textContent=s.symbol;
  if(Date.now()-lastWs>3000&&s.price!=null){unskel($('price'));$('price').textContent=f(s.price)}
  $('stale').style.display=s.stale?'block':'none';

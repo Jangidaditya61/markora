@@ -11,6 +11,7 @@ DEFAULTS = {
     "cryptopanic_token": "",
     "coingecko_demo_key": "",
     "symbol": "ETHUSDC",
+    "use_backup_feeds": True,   # if Binance rate-limits/blocks this server, read candles from Bybit, then OKX
     "interval": "15m",
     "poll_seconds": 3,   # server-side refresh; the browser gets live ticks from Binance directly
     "news_poll_seconds": 300,
