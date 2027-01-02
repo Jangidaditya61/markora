@@ -115,6 +115,7 @@ class PaperTrader:
                "entry": t["entry"], "exit": round(price, 2), "stop_loss": round(t["stop_loss"], 2),
                "take_profit": round(t["take_profit"], 2), "size": t["size"],
                "confidence": t["confidence"], "reason": reason, "pnl_pct": pct, "pnl_usd": usd}
+        self.log.parent.mkdir(parents=True, exist_ok=True)   # the host may have wiped/recreated the folder since the trade began
         new = not self.log.exists()
         with self.log.open("a", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=FIELDS)

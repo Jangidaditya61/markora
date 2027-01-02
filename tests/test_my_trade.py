@@ -89,3 +89,16 @@ def test_damaged_rows_in_the_record_do_not_break_the_page(client, tmp_path):
     assert r.status_code == 200 and r.json()["stats"]["trades"] == 1    # only the good row counts
     client.post("/api/my/open", json=LONG)
     assert client.post("/api/my/close", json={"exit_price": "104"}).status_code == 200
+
+
+def test_close_still_works_if_the_record_folder_vanished(tmp_path):
+    """A host can wipe or recreate its data folder while a trade is live; closing must recreate it, not crash."""
+    import shutil
+    from app.paper import PaperTrader
+    root = tmp_path / "data_root"
+    p = PaperTrader(root, fee_pct=0.0, log_name="my_trades_log.csv", state_name="my_trade.json")
+    p.open_manual("LONG", 100.0, 105.0, 97.0, 1.0, 50, 100.0, 1_000_000, {})
+    shutil.rmtree(root)                                           # the folder disappears while the trade is live
+    row = p.close(103.0, 2_000_000, "Closed by you")
+    assert row["exit"] == 103.0 and p.trade is None
+    assert p.log.exists() and p.snapshot()["stats"]["trades"] == 1

@@ -179,6 +179,7 @@ class Engine:
                "news_score": n["score"], "news_label": n["label"], "score": sig["score"],
                "signal": sig["signal"], "stop_loss": sig["stop_loss"],
                "take_profit": sig["take_profit"], "reason": sig["reason"]}
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
         new = not self.log_path.exists()
         with self.log_path.open("a", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=LOG_FIELDS)

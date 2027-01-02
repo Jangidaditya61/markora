@@ -6,6 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Where trades and logs are written. Point MARKORA_DATA_DIR at a persistent volume when hosting (e.g. /data).
 DATA_DIR = Path(os.environ.get("MARKORA_DATA_DIR") or ROOT)
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)      # a hosted container starts without /data
+except OSError:                                      # cannot create it (no permission): still run, using the app folder
+    DATA_DIR = ROOT
 
 DEFAULTS = {
     "cryptopanic_token": "",

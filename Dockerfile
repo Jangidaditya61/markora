@@ -3,6 +3,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 SIGNALBOT_ENV=production MARKORA_DATA_DIR=/data
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN mkdir -p /data
 COPY app ./app
 EXPOSE 8080
 # $PORT is set by Railway; Fly uses 8080 (see fly.toml)

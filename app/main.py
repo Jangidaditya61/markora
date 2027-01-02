@@ -44,7 +44,10 @@ async def unexpected_error(request: Request, exc: Exception):
     # log the error TYPE and where it happened (file:line), never the message: messages can carry URLs/tokens
     where = " <- ".join(f"{Path(f.filename).name}:{f.lineno} in {f.name}" for f in reversed(traceback.extract_tb(exc.__traceback__)[-4:]))
     logging.getLogger("markora").warning("unhandled %s on %s at %s", type(exc).__name__, request.url.path, where)
-    return JSONResponse({"detail": f"Something went wrong on the server ({type(exc).__name__}). Please try again."}, status_code=500)
+    what = type(exc).__name__
+    if isinstance(exc, OSError) and getattr(exc, "filename", None):      # which file: helps, and a file name is not a secret
+        what += f": {Path(str(exc.filename)).name}"
+    return JSONResponse({"detail": f"Something went wrong on the server ({what}). Please try again."}, status_code=500)
 
 
 @app.middleware("http")
