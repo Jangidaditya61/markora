@@ -4,7 +4,7 @@ const tm=ms=>ms?new Date(ms).toLocaleTimeString([], {hour:'2-digit',minute:'2-di
 const unskel=el=>el.classList.remove('skel');
 async function api(url,opt){let r;try{r=await fetch(url,opt)}catch(e){throw new Error('Cannot reach the Markora server. Make sure it is running (start.bat), then try again.')}if(r.status===401){location.href='/login';throw new Error('signed out')}return r}
 async function jget(url){return (await api(url)).json()}
-async function jpost(url){const r=await api(url,{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j}
+async function jpost(url){const r=await api(url,{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||('Server error ('+r.status+'). Please try again.'));return j}
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.innerHTML=msg;$('toasts').appendChild(t);setTimeout(()=>{t.style.opacity=0;t.style.transition='.4s';setTimeout(()=>t.remove(),400)},5200)}
 
 /* ---------- chart ---------- */

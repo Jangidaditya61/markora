@@ -50,3 +50,27 @@ def test_validation_and_login(client):
     assert client.post("/api/my/open", json=dict(LONG, entry="")).status_code == 400
     assert client.post("/api/my/open", json=dict(LONG, size=0)).status_code == 400
     assert TestClient(main.app).get("/api/my/state").status_code == 401
+
+
+# ---------------- closing when there is no live price
+def test_close_without_any_price_is_a_clear_400_not_a_crash(client, monkeypatch):
+    from app import main
+    client.post("/api/my/open", json=LONG)
+    monkeypatch.setitem(main.engine.state, "price", None)
+    r = client.post("/api/my/close", json={"exit_price": ""})
+    assert r.status_code == 400 and "exit price" in r.json()["detail"].lower()
+    assert main.engine.my.trade is not None                      # still open: nothing was half-closed
+    r = client.post("/api/my/close", json={"exit_price": "1525.34"})   # giving the price works without a live feed
+    assert r.status_code == 200 and r.json()["trade"] is None
+
+
+def test_unexpected_errors_come_back_as_json(client, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    client.post("/api/my/open", json=LONG)
+    monkeypatch.setattr(main.engine.my, "close", lambda *a, **k: 1 / 0)      # something unforeseen blows up inside the route
+    quiet = TestClient(main.app, raise_server_exceptions=False)
+    quiet.cookies.update(client.cookies)
+    r = quiet.post("/api/my/close", json={"exit_price": "101"})
+    assert r.status_code == 500 and r.headers["content-type"].startswith("application/json")
+    assert "Something went wrong" in r.json()["detail"] and "division" not in r.text

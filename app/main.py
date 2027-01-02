@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .engine import Engine
@@ -36,6 +36,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Markora", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Always answer with JSON the page can show, never a bare 'Internal Server Error' (which is blank over HTTP/2)."""
+    import logging
+    logging.getLogger("markora").warning("unhandled %s on %s", type(exc).__name__, request.url.path)
+    return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
@@ -197,6 +205,8 @@ def trade_open(force: bool = False):
 def trade_close():
     if not engine.paper.trade:
         raise HTTPException(400, "No trade is running")
+    if engine.state["price"] is None:
+        raise HTTPException(503, "No live price right now, so the trade cannot be closed yet. Try again in a moment.")
     engine.paper.close(engine.state["price"], _now())
     engine.state["paper"] = engine.paper.snapshot()
     return engine.state["paper"]
@@ -303,6 +313,9 @@ async def my_close(request: Request):
         px = _num(body, "exit_price", "exit price", optional=True)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    engine.my.close(px if px else engine.state["price"], _now(), "Closed by you")
+    price = px if px else engine.state["price"]
+    if price is None or price <= 0:
+        raise HTTPException(400, "Enter the exit price you got. No live price is available right now.")
+    engine.my.close(price, _now(), "Closed by you")
     engine.state["my"] = engine.my.snapshot()
     return my_state()
