@@ -73,4 +73,19 @@ def test_unexpected_errors_come_back_as_json(client, monkeypatch):
     quiet.cookies.update(client.cookies)
     r = quiet.post("/api/my/close", json={"exit_price": "101"})
     assert r.status_code == 500 and r.headers["content-type"].startswith("application/json")
-    assert "Something went wrong" in r.json()["detail"] and "division" not in r.text
+    assert "Something went wrong" in r.json()["detail"] and "(ZeroDivisionError)" in r.json()["detail"]
+    assert "by zero" not in r.text                                    # the type is shown, the message is not
+
+
+def test_damaged_rows_in_the_record_do_not_break_the_page(client, tmp_path):
+    client.post("/api/my/open", json=LONG)
+    assert client.post("/api/my/close", json={"exit_price": "103"}).status_code == 200
+    log = main.engine.my.log
+    with log.open("a", encoding="utf-8", newline="") as f:          # garbage the way a half-written/old file could look
+        f.write("bad,LONG,,,,notanumber,,,,,,,,\n")
+        f.write("x,SHORT,2027-01-01 00:00:00,,,100,,,,,,Closed by you,,\n")
+        f.write(",,,,,,,,,,,,,\n")
+    r = client.get("/api/my/state")
+    assert r.status_code == 200 and r.json()["stats"]["trades"] == 1    # only the good row counts
+    client.post("/api/my/open", json=LONG)
+    assert client.post("/api/my/close", json={"exit_price": "104"}).status_code == 200

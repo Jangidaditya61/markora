@@ -40,8 +40,11 @@ app = FastAPI(title="Markora", lifespan=lifespan, docs_url=None, redoc_url=None,
 async def unexpected_error(request: Request, exc: Exception):
     """Always answer with JSON the page can show, never a bare 'Internal Server Error' (which is blank over HTTP/2)."""
     import logging
-    logging.getLogger("markora").warning("unhandled %s on %s", type(exc).__name__, request.url.path)
-    return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
+    import traceback
+    # log the error TYPE and where it happened (file:line), never the message: messages can carry URLs/tokens
+    where = " <- ".join(f"{Path(f.filename).name}:{f.lineno} in {f.name}" for f in reversed(traceback.extract_tb(exc.__traceback__)[-4:]))
+    logging.getLogger("markora").warning("unhandled %s on %s at %s", type(exc).__name__, request.url.path, where)
+    return JSONResponse({"detail": f"Something went wrong on the server ({type(exc).__name__}). Please try again."}, status_code=500)
 
 
 @app.middleware("http")

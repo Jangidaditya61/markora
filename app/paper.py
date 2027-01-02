@@ -133,7 +133,15 @@ class PaperTrader:
 
     def snapshot(self):
         with self.lock:
-            rows = [r for r in self.history() if not r["reason"].startswith("Cancelled")]
+            rows = []
+            for r in self.history():
+                try:   # a damaged row in the record must never break opening, closing or the page
+                    float(r["pnl_usd"]), float(r["exit"]), float(r["entry"])
+                    if r["side"] not in ("LONG", "SHORT") or r["reason"].startswith("Cancelled"):
+                        continue
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    continue
+                rows.append(r)
             pnl = [float(r["pnl_usd"]) for r in rows]
             wins = sum(1 for p in pnl if p > 0)
             pts = [(1 if r["side"] == "LONG" else -1) * (float(r["exit"]) - float(r["entry"])) for r in rows]
